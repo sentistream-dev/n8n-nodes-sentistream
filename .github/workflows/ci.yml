@@ -1,0 +1,37 @@
+name: CI
+
+# CI minutes are limited: skip drafts and docs-only changes, cancel superseded runs.
+# No live API tests: every test mocks HTTP.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', '.agents/**', '.github/workflows/publish.yml']
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', '.agents/**', '.github/workflows/publish.yml']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # On push events `github.event.pull_request` is empty, so the draft check passes.
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      # Builds first, then runs the mocked tests against dist/.
+      - run: npm test

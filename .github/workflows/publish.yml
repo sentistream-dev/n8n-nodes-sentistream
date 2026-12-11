@@ -1,0 +1,49 @@
+name: Publish
+
+# Runs only when a GitHub release is published. It checks the tag, runs the full
+# checks once, and publishes to npm with a provenance statement (required by n8n
+# for verified community nodes since 2026-05-01).
+#
+# One-time setup on npmjs.com: package settings > Publish access > Trusted Publishers >
+# GitHub Actions, owner `sentistream-dev`, repository `n8n-nodes-sentistream`,
+# workflow `publish.yml`. No NPM_TOKEN secret is needed with trusted publishing.
+# Trusted publishing needs npm 11.5.1 or later, which current Node LTS ships.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: '!github.event.release.prerelease'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Mints the OIDC token for trusted publishing and the provenance statement.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Check that the tag matches the version in package.json
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          expected="v$(node -p 'require("./package.json").version')"
+          if [ "$TAG" != "$expected" ]; then
+            echo "::error::Tag $TAG does not match $expected from package.json"
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      # RELEASE_MODE lets the scaffold's prepublishOnly guard (`n8n-node prerelease`) pass.
+      - run: npm publish --provenance --access public
+        env:
+          RELEASE_MODE: 'true'

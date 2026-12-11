@@ -1,0 +1,18 @@
+{
+	"node": "n8n-nodes-sentistream.sentiStream",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Analytics", "Finance & Accounting"],
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://sentistream.dev/docs"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://sentistream.dev/docs"
+			}
+		]
+	}
+}
