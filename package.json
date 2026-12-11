@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-sentistream",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "n8n node for the SentiStream API: trending tickers, market sentiment and news article search",
 	"license": "MIT",
 	"homepage": "https://sentistream.dev/docs",
