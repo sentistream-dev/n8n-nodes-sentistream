@@ -47,3 +47,5 @@ jobs:
       - run: npm publish --provenance --access public
         env:
           RELEASE_MODE: 'true'
+          # shortcut: first upload only, because npm cannot set a trusted publisher before the package exists. Remove this line and the NPM_TOKEN secret after the publisher is set up.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
