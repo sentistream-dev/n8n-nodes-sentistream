@@ -4,6 +4,11 @@ updates:
     directory: '/'
     schedule:
       interval: 'monthly'
+    open-pull-requests-limit: 2
+    # Major bumps of the n8n tooling can break the verified-node lint; update them by hand.
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types: ['minor', 'patch']
@@ -12,3 +17,4 @@ updates:
     directory: '/'
     schedule:
       interval: 'monthly'
+    open-pull-requests-limit: 2
