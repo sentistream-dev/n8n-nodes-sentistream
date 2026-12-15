@@ -45,7 +45,7 @@ and returns up to ten items, each with buzz score, sentiment, trend and mentions
 
 ### Get market sentiment
 
-Returns the sentiment of the whole market, one item per platform. It takes the same Platform, Window and Asset Types fields as Get Trending. **Clamp to Available Data** matters only for a custom range: when it is on and **From** lies before the first day a platform has data, that platform's period starts on its first day instead of failing.
+Returns the sentiment of the whole market, one item per platform. It takes the same Platform, Window and Asset Types fields as Get Trending. Under **Options**, **Clamp to Available Data** matters only for a custom range: when it is on and **From** lies before the first day a platform has data, that platform's period starts on its first day instead of failing. With a preset window the node does not send it.
 
 Example: Platform `all`, Window `Last 24 Hours` sends
 
@@ -59,11 +59,12 @@ Finds news articles with their sentiment and the companies they mention.
 
 | Field | Meaning |
 |---|---|
-| Tickers | Comma-separated tickers, at most 50, for example `AAPL, SAP.DE`. Leave it empty to search all articles. |
 | Limit | Articles per request, 1 to 100 (default 50) |
-| Options | Query (the SentiStream query language), Sentiment, Language, From, To, Order By, Order |
+| Options | Tickers, Query (the SentiStream query language), Sentiment, Language, From, To, Order By, Order |
 
-Example: Tickers `AAPL, MSFT`, Limit `10`, Sentiment `negative` sends
+**Tickers** under Options takes comma-separated tickers, at most 50, for example `AAPL, SAP.DE`. Leave it out to search all articles.
+
+Example: Limit `10`, Options Tickers `AAPL, MSFT` and Sentiment `negative` sends
 
 ```http
 POST https://api.sentistream.dev/v1/articles/search

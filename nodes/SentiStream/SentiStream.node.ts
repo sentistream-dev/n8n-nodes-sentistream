@@ -249,27 +249,25 @@ export class SentiStream implements INodeType {
 
 			...periodFields('market', 'getSentiment'),
 			{
-				displayName: 'Clamp to Available Data',
-				name: 'clamp',
-				type: 'boolean',
-				default: false,
-				description:
-					"Whether to start each platform's period on its first day with data instead of failing when 'From' is earlier",
-				// Only a custom range has a 'From' that can lie before the first day with data.
-				displayOptions: {
-					show: { resource: ['market'], operation: ['getSentiment'], window: ['custom'] },
-				},
+				displayName: 'Options',
+				name: 'options',
+				type: 'collection',
+				placeholder: 'Add Option',
+				default: {},
+				...show('market', 'getSentiment'),
+				options: [
+					{
+						displayName: 'Clamp to Available Data',
+						name: 'clamp',
+						type: 'boolean',
+						default: false,
+						// Only a custom range has a 'From' that can lie before the first day with data.
+						description:
+							"Whether to start each platform's period on its first day with data instead of failing when 'From' is earlier. Only applies when 'Window' is 'Custom Range'.",
+					},
+				],
 			},
 
-			{
-				displayName: 'Tickers',
-				name: 'tickers',
-				type: 'string',
-				default: '',
-				placeholder: 'e.g. AAPL, MSFT',
-				description: 'Comma-separated tickers, at most 50. Leave empty to search all articles.',
-				...show('article', 'search'),
-			},
 			limitField('article', 'search'),
 			{
 				displayName: 'Options',
@@ -336,6 +334,14 @@ export class SentiStream implements INodeType {
 						default: 'positive',
 					},
 					{
+						displayName: 'Tickers',
+						name: 'tickers',
+						type: 'string',
+						default: '',
+						placeholder: 'e.g. AAPL, MSFT',
+						description: 'Comma-separated tickers, at most 50. Leave empty to search all articles.',
+					},
+					{
 						displayName: 'To',
 						name: 'to',
 						type: 'string',
@@ -371,17 +377,25 @@ export class SentiStream implements INodeType {
 					url = '/market/sentiment';
 					listKey = 'markets';
 					addPeriod.call(this, qs, i);
-					if (this.getNodeParameter('clamp', i, false) as boolean) qs.clamp = true;
+					const options = this.getNodeParameter('options', i, {}) as IDataObject;
+					// clamp only means something for a custom range, so a preset window never sends it.
+					if (this.getNodeParameter('window', i) === 'custom' && options.clamp === true) {
+						qs.clamp = true;
+					}
 				} else if (resource === 'article' && operation === 'search') {
 					method = 'POST';
 					url = '/articles/search';
 					listKey = 'articles';
-					const options = this.getNodeParameter('options', i, {}) as IDataObject;
+					const { tickers: tickerText = '', ...options } = this.getNodeParameter(
+						'options',
+						i,
+						{},
+					) as IDataObject;
 					body = { pageSize: clampLimit(this.getNodeParameter('limit', i)) };
 					// The API counts tickers after deduplication.
 					const tickers = [
 						...new Set(
-							(this.getNodeParameter('tickers', i, '') as string)
+							String(tickerText)
 								.split(',')
 								.map((t) => t.trim())
 								.filter(Boolean),
@@ -393,7 +407,7 @@ export class SentiStream implements INodeType {
 							`Too many tickers: ${tickers.length} given, the API accepts at most ${MAX_TICKERS}`,
 							{
 								itemIndex: i,
-								description: `Split the tickers over several items or runs with at most ${MAX_TICKERS} each, or leave 'Tickers' empty to search all articles.`,
+								description: `Split the tickers over several items or runs with at most ${MAX_TICKERS} each, or leave 'Tickers' under Options empty to search all articles.`,
 							},
 						);
 					}

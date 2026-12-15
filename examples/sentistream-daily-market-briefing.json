@@ -1,0 +1,370 @@
+{
+  "name": "SentiStream daily market briefing",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "6b1f0c0e-1d3a-4a53-9a39-0c1c2f6a0001",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "6b1f0c0e-1d3a-4a53-9a39-0c1c2f6a0002",
+      "name": "Every Weekday at 8:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        440
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "resource": "market",
+        "operation": "getSentiment",
+        "platform": "all",
+        "window": "24h",
+        "assetType": [
+          "stock",
+          "etf"
+        ]
+      },
+      "id": "6b1f0c0e-1d3a-4a53-9a39-0c1c2f6a0003",
+      "name": "Get Market Sentiment",
+      "type": "n8n-nodes-sentistream.sentiStream",
+      "typeVersion": 1,
+      "position": [
+        300,
+        340
+      ],
+      "credentials": {
+        "sentiStreamApi": {
+          "id": "",
+          "name": "SentiStream account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One line per platform, so the briefing stays short.\nconst lines = $input.all().map((item) => {\n  const m = item.json;\n  return `${m.platform}: sentiment ${Number(m.sentimentScore).toFixed(2)}, buzz ${Number(m.marketBuzz).toFixed(0)}, trend ${m.trend}`;\n});\nreturn [{ json: { marketLines: lines } }];"
+      },
+      "id": "6b1f0c0e-1d3a-4a53-9a39-0c1c2f6a0004",
+      "name": "Summarize Market",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "ticker",
+        "operation": "getTrending",
+        "platform": "all",
+        "window": "24h",
+        "assetType": [
+          "stock",
+          "etf"
+        ],
+        "limit": 10
+      },
+      "id": "6b1f0c0e-1d3a-4a53-9a39-0c1c2f6a0005",
+      "name": "Get Trending Tickers",
+      "type": "n8n-nodes-sentistream.sentiStream",
+      "typeVersion": 1,
+      "position": [
+        820,
+        340
+      ],
+      "credentials": {
+        "sentiStreamApi": {
+          "id": "",
+          "name": "SentiStream account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep the five tickers with the highest buzz score.\nconst top = $input.all()\n  .map((item) => item.json)\n  .filter((t) => t.entity && t.entity.ticker)\n  .sort((a, b) => b.buzzScore - a.buzzScore)\n  .slice(0, 5);\nconst list = top.map((t) => t.entity.ticker);\nreturn [{ json: { list, tickers: list.join(', ') } }];"
+      },
+      "id": "6b1f0c0e-1d3a-4a53-9a39-0c1c2f6a0006",
+      "name": "Pick Top 5 Tickers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a1b2c3d4-0001-4000-8000-000000000001",
+              "leftValue": "={{ $json.list.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6b1f0c0e-1d3a-4a53-9a39-0c1c2f6a0007",
+      "name": "Any Trending Tickers?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1340,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "article",
+        "operation": "search",
+        "limit": 20,
+        "options": {
+          "tickers": "={{ $json.tickers }}",
+          "orderBy": "publishDate",
+          "order": "DESC"
+        }
+      },
+      "id": "6b1f0c0e-1d3a-4a53-9a39-0c1c2f6a0008",
+      "name": "Search Articles for Top Tickers",
+      "type": "n8n-nodes-sentistream.sentiStream",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        260
+      ],
+      "credentials": {
+        "sentiStreamApi": {
+          "id": "",
+          "name": "SentiStream account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Combine the three SentiStream results into one text.\nconst market = $('Summarize Market').first().json.marketLines;\nconst tickers = $('Pick Top 5 Tickers').first().json.list;\nconst articles = $input.all().map((item) => item.json).filter((a) => a.title);\n\nconst lines = ['Market sentiment (last 24 hours)', ...market.map((l) => `- ${l}`), '', `Top trending: ${tickers.join(', ')}`, '', 'Latest articles'];\nfor (const a of articles.slice(0, 10)) {\n  lines.push(`- [${a.sentiment}] ${a.title} (${a.source})`);\n}\nreturn [{ json: { briefing: lines.join('\\n'), articleCount: articles.length } }];"
+      },
+      "id": "6b1f0c0e-1d3a-4a53-9a39-0c1c2f6a0009",
+      "name": "Build Briefing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1860,
+        260
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6b1f0c0e-1d3a-4a53-9a39-0c1c2f6a0010",
+      "name": "No Trending Tickers",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Daily market briefing with SentiStream\n\nThis workflow reads the market, finds what is trending and pulls the newest articles about it. It ends with one text you can send anywhere.\n\n**Before you start**\n1. Install the community node `n8n-nodes-sentistream` (Settings > Community nodes).\n2. Create an API key on your SentiStream account page and add it as a credential in the three SentiStream nodes.\n3. Click **Execute workflow**.\n\nA run uses 3 requests of your monthly quota. The free plan has 250.",
+        "height": 380,
+        "width": 420,
+        "color": 7
+      },
+      "id": "6b1f0c0e-1d3a-4a53-9a39-0c1c2f6a0011",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Read the market\n\n**Get Market Sentiment** returns one item per platform with the sentiment score, the buzz and the trend of the last 24 hours.\n\n**Summarize Market** turns those items into one short line per platform.",
+        "height": 300,
+        "width": 520,
+        "color": 4
+      },
+      "id": "6b1f0c0e-1d3a-4a53-9a39-0c1c2f6a0012",
+      "name": "Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        280,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Find what is trending\n\n**Get Trending Tickers** lists the 10 stocks and ETFs with the most buzz.\n\n**Pick Top 5 Tickers** keeps the five highest and joins them into one text such as `AAPL, TSLA`. **Any Trending Tickers?** stops the search if the list is empty.",
+        "height": 300,
+        "width": 520,
+        "color": 5
+      },
+      "id": "6b1f0c0e-1d3a-4a53-9a39-0c1c2f6a0013",
+      "name": "Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        800,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Read the news and build the text\n\n**Search Articles for Top Tickers** takes the tickers from step 2 and returns the 20 newest articles.\n\n**Build Briefing** joins market lines, tickers and headlines into the field `briefing`. Connect an email, Slack or Telegram node after it to send it.",
+        "height": 300,
+        "width": 520,
+        "color": 6
+      },
+      "id": "6b1f0c0e-1d3a-4a53-9a39-0c1c2f6a0014",
+      "name": "Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        -20
+      ]
+    }
+  ],
+  "connections": {
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Get Market Sentiment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Weekday at 8:00": {
+      "main": [
+        [
+          {
+            "node": "Get Market Sentiment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Market Sentiment": {
+      "main": [
+        [
+          {
+            "node": "Summarize Market",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Market": {
+      "main": [
+        [
+          {
+            "node": "Get Trending Tickers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Trending Tickers": {
+      "main": [
+        [
+          {
+            "node": "Pick Top 5 Tickers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Top 5 Tickers": {
+      "main": [
+        [
+          {
+            "node": "Any Trending Tickers?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Trending Tickers?": {
+      "main": [
+        [
+          {
+            "node": "Search Articles for Top Tickers",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Trending Tickers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Articles for Top Tickers": {
+      "main": [
+        [
+          {
+            "node": "Build Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

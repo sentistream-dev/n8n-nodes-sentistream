@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Moved **Tickers** (Search Articles) and **Clamp to Available Data** (Get Sentiment) into the **Options** collection of their operation, as n8n's community node rules require.
+- Get Sentiment sends `clamp` only when the window is Custom Range.
+- Breaking: workflows that set Tickers on Search Articles must set it again under **Options > Tickers**. Without it the node searches all articles. Workflows that set Clamp to Available Data must set it again under Options as well.
+
 ## 0.1.2
 
 - Fixed Get Sentiment failing with `Could not get parameter "clamp"` when the window is not Custom.

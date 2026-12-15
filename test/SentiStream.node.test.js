@@ -130,7 +130,7 @@ test('limit is clamped to 1-100', async () => {
 		);
 		assert.equal(calls[0].qs.limit, sent, `limit ${given}`);
 		const search = await run(
-			{ resource: 'article', operation: 'search', tickers: '', limit: given, options: {} },
+			{ resource: 'article', operation: 'search', limit: given, options: {} },
 			ok({ articles: [] }),
 		);
 		assert.equal(search.calls[0].body.pageSize, sent, `pageSize ${given}`);
@@ -148,7 +148,7 @@ test('get market sentiment: GET /market/sentiment with clamp, one item per marke
 			from: '2026-11-01',
 			to: '2026-11-30',
 			assetType: ['stock', 'etf'],
-			clamp: true,
+			options: { clamp: true },
 		},
 		ok({ markets: [{ platform: 'news', marketBuzz: 61 }], period: {} }),
 	);
@@ -169,7 +169,7 @@ test('get market sentiment: GET /market/sentiment with clamp, one item per marke
 	);
 });
 
-test('market sentiment works with a preset window, where clamp is hidden', async () => {
+test('market sentiment works with a preset window and no options', async () => {
 	const { calls } = await run(
 		{
 			resource: 'market',
@@ -177,11 +177,26 @@ test('market sentiment works with a preset window, where clamp is hidden', async
 			platform: 'all',
 			window: '24h',
 			assetType: [],
-			// clamp is hidden unless window is custom, so n8n does not provide it here
+			// no options set: the node must fall back instead of failing on 'options'
 		},
 		ok({ markets: [] }),
 	);
 	assert.deepEqual(calls[0].qs, { platform: 'all', window: '24h' });
+});
+
+test('market sentiment with a preset window does not send clamp set in the options', async () => {
+	const { calls } = await run(
+		{
+			resource: 'market',
+			operation: 'getSentiment',
+			platform: 'all',
+			window: '4h',
+			assetType: [],
+			options: { clamp: true },
+		},
+		ok({ markets: [] }),
+	);
+	assert.deepEqual(calls[0].qs, { platform: 'all', window: '4h' });
 });
 
 test('search articles: POST /articles/search with the spec body, one item per article', async () => {
@@ -189,9 +204,14 @@ test('search articles: POST /articles/search with the spec body, one item per ar
 		{
 			resource: 'article',
 			operation: 'search',
-			tickers: ' AAPL, msft ,,',
 			limit: 10,
-			options: { query: 'earnings', sentiment: 'negative', from: '2026-12-01', language: '' },
+			options: {
+				tickers: ' AAPL, msft ,,',
+				query: 'earnings',
+				sentiment: 'negative',
+				from: '2026-12-01',
+				language: '',
+			},
 		},
 		ok({ articles: [{ id: 'a1' }, { id: 'a2' }], period: {}, nextCursor: 'c2' }),
 	);
@@ -216,7 +236,7 @@ test('search articles: POST /articles/search with the spec body, one item per ar
 
 test('search articles without tickers sends no tickers key', async () => {
 	const { calls } = await run(
-		{ resource: 'article', operation: 'search', tickers: '', limit: 20, options: {} },
+		{ resource: 'article', operation: 'search', limit: 20, options: { tickers: '' } },
 		ok({ articles: [] }),
 	);
 	assert.deepEqual(calls[0].body, { pageSize: 20 });
@@ -226,7 +246,7 @@ const tickerList = (n) => Array.from({ length: n }, (_, k) => `T${k}`).join(',')
 
 test('search articles with 51 tickers fails before any request', async () => {
 	const { ctx, calls } = context(
-		{ resource: 'article', operation: 'search', tickers: tickerList(51), limit: 20, options: {} },
+		{ resource: 'article', operation: 'search', limit: 20, options: { tickers: tickerList(51) } },
 		ok({ articles: [] }),
 	);
 	await assert.rejects(new SentiStream().execute.call(ctx), (err) => {
@@ -245,9 +265,8 @@ test('search articles with 50 tickers sends the request; duplicates count once',
 		{
 			resource: 'article',
 			operation: 'search',
-			tickers: `${tickerList(50)},T0,T1`,
 			limit: 20,
-			options: {},
+			options: { tickers: `${tickerList(50)},T0,T1` },
 		},
 		ok({ articles: [] }),
 	);
