@@ -14,7 +14,12 @@ function context(params, reply) {
 	const calls = [];
 	const ctx = {
 		getInputData: () => [{ json: {} }],
-		getNodeParameter: (name, _i, fallback) => (name in params ? params[name] : fallback),
+		// Like n8n: a parameter that is hidden by displayOptions and has no fallback throws.
+		getNodeParameter: (name, _i, fallback) => {
+			if (name in params) return params[name];
+			if (fallback === undefined) throw new Error(`Could not get parameter "${name}"`);
+			return fallback;
+		},
 		getNode: () => ({
 			name: 'SentiStream',
 			type: 'n8n-nodes-sentistream.sentiStream',
@@ -164,7 +169,7 @@ test('get market sentiment: GET /market/sentiment with clamp, one item per marke
 	);
 });
 
-test('market sentiment leaves clamp out when false', async () => {
+test('market sentiment works with a preset window, where clamp is hidden', async () => {
 	const { calls } = await run(
 		{
 			resource: 'market',
@@ -172,7 +177,7 @@ test('market sentiment leaves clamp out when false', async () => {
 			platform: 'all',
 			window: '24h',
 			assetType: [],
-			clamp: false,
+			// clamp is hidden unless window is custom, so n8n does not provide it here
 		},
 		ok({ markets: [] }),
 	);

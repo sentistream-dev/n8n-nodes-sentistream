@@ -371,7 +371,7 @@ export class SentiStream implements INodeType {
 					url = '/market/sentiment';
 					listKey = 'markets';
 					addPeriod.call(this, qs, i);
-					if (this.getNodeParameter('clamp', i) as boolean) qs.clamp = true;
+					if (this.getNodeParameter('clamp', i, false) as boolean) qs.clamp = true;
 				} else if (resource === 'article' && operation === 'search') {
 					method = 'POST';
 					url = '/articles/search';
